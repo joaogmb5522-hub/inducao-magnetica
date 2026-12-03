@@ -540,15 +540,6 @@ body.idle{cursor:none}
 
 <div class="hud">
   <div id="prog"></div>
-  <div class="keys" id="keys"><kbd>←</kbd><kbd>→</kbd> navegar &nbsp; <kbd>F</kbd> tela cheia &nbsp; <kbd>O</kbd> visão geral &nbsp; <kbd>N</kbd> anotações</div>
-  <div class="hud-r">
-    <span id="count"></span>
-    <button class="hb" id="b-notes" title="Anotações (N)"><svg viewBox="0 0 24 24"><path d="M5 4h14v16H5z M9 9h6 M9 13h6 M9 17h3"/></svg></button>
-    <button class="hb" id="b-ov" title="Visão geral (O)"><svg viewBox="0 0 24 24"><path d="M4 4h7v7H4z M13 4h7v7h-7z M4 13h7v7H4z M13 13h7v7h-7z"/></svg></button>
-    <button class="hb" id="b-fs" title="Tela cheia (F)"><svg viewBox="0 0 24 24"><path d="M4 9V4h5 M20 9V4h-5 M4 15v5h5 M20 15v5h-5"/></svg></button>
-    <button class="hb" id="b-prev" title="Anterior"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
-    <button class="hb" id="b-next" title="Próximo"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
-  </div>
 </div>
 <div id="notes"><div id="notes-t"></div></div>
 <div id="ov"></div>
@@ -865,7 +856,6 @@ function show(n){
   C[s.dataset.key]?.enter?.();
   requestAnimationFrame(()=>requestAnimationFrame(()=>s.classList.add('in')));
   $('#prog').style.width=((n+1)/slides.length*100)+'%';
-  $('#count').innerHTML=`<b>${String(n+1).padStart(2,'0')}</b> / ${String(slides.length).padStart(2,'0')}`;
   $('#notes-t').innerHTML=NOTES[n]||'';
   $$('.ov-i').forEach((b,i)=>b.classList.toggle('cur',i===n));
   try{history.replaceState(null,'','#'+(n+1))}catch(e){}
@@ -900,7 +890,6 @@ addEventListener('keydown',e=>{
   else if(/^[0-9]$/.test(k))go(k==='0'?9:+k-1);
 },true);
 
-$('#b-next').onclick=next;$('#b-prev').onclick=prev;$('#b-fs').onclick=fullscreen;$('#b-ov').onclick=()=>toggleOv();$('#b-notes').onclick=toggleNotes;
 
 let tx=null,ty=null;
 addEventListener('touchstart',e=>{const t=e.target;if(t.closest('input,.drag,button'))return;tx=e.touches[0].clientX;ty=e.touches[0].clientY},{passive:true});
@@ -909,7 +898,6 @@ addEventListener('touchend',e=>{if(tx===null)return;const dx=e.changedTouches[0]
 let idleT;
 function wake(){document.body.classList.remove('idle');clearTimeout(idleT);idleT=setTimeout(()=>document.body.classList.add('idle'),3200)}
 addEventListener('pointermove',wake);addEventListener('keydown',wake);wake();
-setTimeout(()=>$('#keys').classList.add('gone'),9000);
 
 /* ---------- loop ---------- */
 let last=performance.now();
