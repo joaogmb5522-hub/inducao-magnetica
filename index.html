@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Indução Magnética</title>
-<meta name="theme-color" content="#080808">
+<meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=Unbounded:wght@700;900&family=Manrope:wght@400;500;700;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
 <style>
 :root{
-  --bg:#080808; --ink:#f3eee1; --soft:#bfb8a6; --mut:#77715f;
+  --bg:#000000; --ink:#f3eee1; --soft:#bfb8a6; --mut:#77715f;
   --y:#ffd60a; --y2:#ffb000; --yd:#4d4108; --line:#262626;
   --ease:cubic-bezier(.2,.85,.15,1);
 }
@@ -230,9 +230,6 @@ body.idle{cursor:none}
 </style>
 </head>
 <body>
-<canvas id="bg"></canvas>
-<div class="vig"></div>
-<div class="grain"></div>
 
 <!-- definições compartilhadas -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -914,40 +911,15 @@ function wake(){document.body.classList.remove('idle');clearTimeout(idleT);idleT
 addEventListener('pointermove',wake);addEventListener('keydown',wake);wake();
 setTimeout(()=>$('#keys').classList.add('gone'),9000);
 
-/* ---------- fundo: limalha de ferro em volta de um ímã que segue o mouse ---------- */
-const bg=$('#bg'),bx=bg.getContext('2d');let BW=0,BH=0;
-function bgResize(){const d=Math.min(2,devicePixelRatio||1);BW=innerWidth;BH=innerHeight;bg.width=BW*d;bg.height=BH*d;bx.setTransform(d,0,0,d,0,0)}
-const M={x:innerWidth*.72,y:innerHeight*.5,tx:innerWidth*.72,ty:innerHeight*.5,a:0,last:-1e9};
-addEventListener('pointermove',e=>{M.tx=e.clientX;M.ty=e.clientY;M.last=performance.now()});
-const BK=7,buckets=Array.from({length:BK},()=>[]);
-function drawBg(dt,t){
-  if(performance.now()-M.last>4000){M.tx=BW*(.5+.34*Math.sin(t*.13));M.ty=BH*(.5+.3*Math.sin(t*.19+1))}
-  M.x=lerp(M.x,M.tx,Math.min(1,dt*2.5));M.y=lerp(M.y,M.ty,Math.min(1,dt*2.5));M.a+=dt*.1;
-  bx.clearRect(0,0,BW,BH);
-  const st=30,L=8,ca=Math.cos(M.a),sa=Math.sin(M.a);
-  for(const b of buckets)b.length=0;
-  for(let y=st/2;y<BH;y+=st)for(let x=st/2;x<BW;x+=st){
-    const dx=x-M.x,dy=y-M.y,r=Math.hypot(dx,dy);if(r<34)continue;
-    const ux=dx/r,uy=dy/r,md=ca*ux+sa*uy,Bx=3*md*ux-ca,By=3*md*uy-sa,bl=Math.hypot(Bx,By)||1;
-    const k=clamp(Math.pow(240/r,1.25)*.12,.04,.4);
-    buckets[Math.min(BK-1,Math.floor(k/.4*BK))].push(x,y,Bx/bl*L,By/bl*L);
-  }
-  bx.lineWidth=1.5;bx.lineCap='round';
-  buckets.forEach((a,i)=>{if(!a.length)return;bx.beginPath();
-    for(let j=0;j<a.length;j+=4){bx.moveTo(a[j]-a[j+2],a[j+1]-a[j+3]);bx.lineTo(a[j]+a[j+2],a[j+1]+a[j+3])}
-    bx.strokeStyle=`rgba(255,214,10,${((i+1)/BK*.4).toFixed(3)})`;bx.stroke()});
-}
-
 /* ---------- loop ---------- */
 let last=performance.now();
 function loop(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;
   const s=slides[cur];if(s)C[s.dataset.key]?.tick?.(dt,now/1000);
-  drawBg(dt,now/1000);
   requestAnimationFrame(loop);
 }
-addEventListener('resize',()=>{fit();bgResize();C.gen.enter()});
-fit();bgResize();
+addEventListener('resize',()=>{fit();C.gen.enter()});
+fit();
 const start=clamp((parseInt(location.hash.slice(1),10)||1)-1,0,slides.length-1);
 show(start);
 requestAnimationFrame(loop);
