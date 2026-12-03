@@ -1,0 +1,957 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Indução Magnética</title>
+<meta name="theme-color" content="#080808">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=Unbounded:wght@700;900&family=Manrope:wght@400;500;700;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#080808; --ink:#f3eee1; --soft:#bfb8a6; --mut:#77715f;
+  --y:#ffd60a; --y2:#ffb000; --yd:#4d4108; --line:#262626;
+  --ease:cubic-bezier(.2,.85,.15,1);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);color:var(--ink);overflow:hidden;font-family:Manrope,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+::selection{background:var(--y);color:#000}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+
+/* ---------- fundo ---------- */
+#bg{position:fixed;inset:0;width:100%;height:100%;display:block}
+.vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(120% 95% at 50% 45%,transparent 30%,rgba(0,0,0,.82) 100%)}
+.grain{position:fixed;inset:-50%;pointer-events:none;opacity:.06;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");animation:grain 1s steps(4) infinite}
+@keyframes grain{0%,100%{transform:translate(0,0)}25%{transform:translate(-3%,2%)}50%{transform:translate(2%,-3%)}75%{transform:translate(-2%,-1%)}}
+
+/* ---------- palco ---------- */
+#stage{position:absolute;left:50%;top:50%;width:1600px;height:900px;transform:translate(-50%,-50%)}
+.slide{position:absolute;inset:0;padding:96px 112px 112px;opacity:0;visibility:hidden;pointer-events:none}
+.slide.active{opacity:1;visibility:visible;pointer-events:auto}
+.split{display:grid;grid-template-columns:600px 1fr;gap:72px;align-items:center}
+
+h1,h2{font-family:'Bricolage Grotesque',sans-serif;font-weight:800;letter-spacing:-.035em;line-height:1}
+h2{font-size:64px}
+em{font-style:normal;color:var(--y)}
+.lead{font-size:23px;line-height:1.55;color:var(--soft);margin-top:30px;max-width:600px}
+.lead b{color:var(--ink);font-weight:800}
+
+/* palavras que sobem */
+.w{display:inline-block;overflow:hidden;vertical-align:top;padding:.12em .02em .1em;margin:-.12em -.02em -.1em}
+.wi{display:inline-block;transform:translateY(115%) rotate(4deg);transition:transform 1s var(--ease) calc(var(--i)*45ms + .15s)}
+.slide.in .wi{transform:none}
+
+/* elementos que entram */
+[data-a]{opacity:0;transform:translateY(36px);filter:blur(10px);transition:opacity .9s var(--ease) var(--d,.5s),transform 1s var(--ease) var(--d,.5s),filter .9s var(--ease) var(--d,.5s)}
+[data-a="scale"]{transform:scale(.86) rotate(-2deg)}
+[data-a="right"]{transform:translateX(80px)}
+.slide.in [data-a]{opacity:1;transform:none;filter:none}
+
+/* fórmula */
+.formula{display:inline-flex;align-items:center;gap:16px;margin-top:34px;padding:18px 30px;font-family:'JetBrains Mono',monospace;font-size:36px;font-weight:700;border:1.5px solid var(--y);border-radius:16px;background:rgba(255,214,10,.06);box-shadow:0 0 60px rgba(255,214,10,.08) inset}
+.formula .y{color:var(--y)}
+.frac{display:inline-flex;flex-direction:column;align-items:center;line-height:1.15;font-size:.82em}
+.frac span:first-child{border-bottom:3px solid currentColor;padding:0 6px 2px}
+.frac span:last-child{padding-top:2px}
+
+/* controles */
+.ctrl{margin-top:34px;display:grid;gap:20px;max-width:580px}
+.ctrl label{display:grid;grid-template-columns:150px 1fr 110px;align-items:center;gap:20px;font-weight:700;font-size:18px;color:var(--soft)}
+.ctrl output{font-family:'JetBrains Mono',monospace;color:var(--y);text-align:right;font-size:19px;font-weight:700}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:5px;border-radius:5px;outline:none;cursor:pointer;background:linear-gradient(to right,var(--y) var(--p,50%),#2e2e2e var(--p,50%))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;border-radius:50%;background:var(--y);border:6px solid #0b0b0b;box-shadow:0 0 0 2px var(--y),0 0 24px rgba(255,214,10,.55);transition:transform .2s}
+input[type=range]::-webkit-slider-thumb:hover{transform:scale(1.15)}
+input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:var(--y);border:6px solid #0b0b0b;box-shadow:0 0 0 2px var(--y),0 0 24px rgba(255,214,10,.55)}
+.btn{display:inline-flex;align-items:center;gap:10px;margin-top:30px;padding:14px 26px;border:1.5px solid var(--y);border-radius:99px;color:var(--y);font-weight:800;font-size:17px;transition:background .25s,color .25s,transform .25s}
+.btn:hover{background:var(--y);color:#080808;transform:translateY(-2px)}
+.btn.on{background:var(--y);color:#080808}
+.hint{margin-top:22px;font-size:17px;color:var(--mut);display:flex;align-items:center;gap:10px}
+.hint i{width:10px;height:10px;border-radius:50%;background:var(--y);box-shadow:0 0 0 0 rgba(255,214,10,.6);animation:ping 1.6s infinite}
+@keyframes ping{0%{box-shadow:0 0 0 0 rgba(255,214,10,.6)}100%{box-shadow:0 0 0 14px rgba(255,214,10,0)}}
+
+.big{font-family:'JetBrains Mono',monospace;font-weight:700;font-size:80px;color:var(--y);letter-spacing:-.04em;line-height:1;text-shadow:0 0 44px rgba(255,214,10,.35);white-space:nowrap}
+.big small{font-size:.38em;color:var(--mut);margin-left:10px;letter-spacing:0;text-shadow:none}
+.meter{height:8px;border-radius:8px;background:#1c1c1c;overflow:hidden;margin-top:16px}
+.meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--y2),var(--y));box-shadow:0 0 20px var(--y);border-radius:8px}
+.vis{width:100%;height:auto;overflow:visible;display:block}
+
+/* ---------- SVG ---------- */
+.coil-back{fill:none;stroke:#5c4d0c;stroke-width:5;stroke-linecap:round}
+.coil-front{fill:none;stroke:var(--y);stroke-width:6;stroke-linecap:round}
+.wire{fill:none;stroke:#4a4a4a;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.flow{fill:none;stroke:var(--y);stroke-width:7;stroke-linecap:round;stroke-dasharray:.1 18;opacity:0;filter:drop-shadow(0 0 6px var(--y))}
+.wire-hot{fill:none;stroke:var(--y);stroke-width:4;stroke-linejoin:round;opacity:0;filter:drop-shadow(0 0 8px var(--y))}
+.mt{font:900 24px Unbounded,sans-serif;text-anchor:middle;dominant-baseline:central;fill:var(--y)}
+.mt.dark{fill:#0a0a0a}
+.bulb{fill:#161616;stroke:#5a5a5a;stroke-width:3}
+.filament{fill:none;stroke:#8a7a30;stroke-width:2.5}
+.gauge{fill:#0f0f0f;stroke:#4a4a4a;stroke-width:3}
+.tick{stroke:#6b6b6b;stroke-width:2}
+.tick.z{stroke:var(--y);stroke-width:3}
+.needle{stroke:var(--y);stroke-width:4;stroke-linecap:round;filter:drop-shadow(0 0 5px var(--y))}
+.pivot{fill:var(--y)}
+.gl{font:800 13px Manrope,sans-serif;fill:#777;text-anchor:middle}
+.ring{fill:none;stroke:#2b2b2b;stroke-width:46}
+.ring-flux{fill:none;stroke:var(--y);stroke-width:46;opacity:0;filter:drop-shadow(0 0 22px rgba(255,214,10,.7))}
+.ring-dash{fill:none;stroke:#0a0a0a;stroke-width:3;stroke-dasharray:6 22;opacity:0}
+.winding{stroke:var(--y);stroke-width:6;stroke-linecap:round}
+.bat-l{stroke:var(--ink);stroke-width:5}
+.bat-s{stroke:var(--ink);stroke-width:9}
+.node{fill:#0a0a0a;stroke:var(--ink);stroke-width:3}
+.lever{stroke:var(--y);stroke-width:7;stroke-linecap:round;transform-box:view-box;transform-origin:128px 460px;transition:transform .35s var(--ease)}
+.switch{cursor:pointer}
+.switch:hover .lever{stroke:#fff}
+.fline{stroke:#3a3a3a;stroke-width:2.5;stroke-dasharray:14 10;animation:flowDown 1.2s linear infinite;transition:stroke .3s}
+.fline.on{stroke:var(--y);filter:drop-shadow(0 0 5px rgba(255,214,10,.8))}
+@keyframes flowDown{to{stroke-dashoffset:-24}}
+.ring2{fill:rgba(255,214,10,.08);stroke:var(--y);stroke-width:7;filter:drop-shadow(0 0 10px rgba(255,214,10,.5))}
+.shadow{fill:var(--y);opacity:.9;filter:drop-shadow(0 0 12px var(--y))}
+.floor{stroke:#2c2c2c;stroke-width:2}
+.nvec{stroke:var(--ink);stroke-width:4}
+.arc{fill:none;stroke:var(--ink);stroke-width:2.5;stroke-dasharray:4 5}
+.lbl{font:700 26px 'JetBrains Mono',monospace;fill:var(--ink);text-anchor:middle}
+.lbl.y{fill:var(--y)}
+.lbl.s{font-size:17px;fill:var(--mut)}
+.drag{cursor:grab}
+.drag:active{cursor:grabbing}
+.hint-t{font:700 18px Manrope,sans-serif;fill:var(--mut);text-anchor:middle;transition:opacity .5s}
+.sl{stroke:var(--y);stroke-width:3;stroke-linecap:round}
+.eddy{fill:none;stroke:var(--y);stroke-width:4;stroke-dasharray:18 10;filter:drop-shadow(0 0 8px var(--y))}
+.e-a{animation:spinD .5s linear infinite}
+.e-b{animation:spinD .5s linear infinite reverse}
+@keyframes spinD{to{stroke-dashoffset:-28}}
+.tube-l{font:800 18px Manrope,sans-serif;fill:var(--soft);text-anchor:middle}
+.tube-t{font:700 26px 'JetBrains Mono',monospace;fill:var(--y);text-anchor:middle}
+.gline{stroke:#3d3d3d;stroke-width:2.5;stroke-dasharray:12 10;animation:flowRight 1s linear infinite}
+@keyframes flowRight{to{stroke-dashoffset:-22}}
+.axle{stroke:#555;stroke-width:5;stroke-linecap:round}
+.gcoil{fill:rgba(255,214,10,.05);stroke:var(--y);stroke-width:7;stroke-linejoin:round}
+.gedge{stroke:#fff;stroke-width:9;stroke-linecap:round}
+.slip{fill:#1a1a1a;stroke:#777;stroke-width:3}
+.tflux{fill:none;stroke:var(--y);stroke-width:5;stroke-dasharray:12 18;filter:drop-shadow(0 0 8px var(--y))}
+.twind{fill:none;stroke:var(--y);stroke-width:6;stroke-linecap:round}
+.src{fill:#111;stroke:var(--ink);stroke-width:3}
+.srcw{fill:none;stroke:var(--y);stroke-width:3.5;stroke-linecap:round}
+
+/* ---------- capa ---------- */
+.s-cover h1{font-family:Unbounded,sans-serif;font-weight:900;font-size:124px;letter-spacing:-.045em;line-height:.96;margin-top:6px}
+.s-cover .lead{max-width:540px;margin-top:42px;font-size:25px}
+.team{display:flex;flex-wrap:wrap;gap:10px;margin-top:44px;max-width:640px}
+.team span{border:1.5px solid #383838;border-radius:99px;padding:11px 22px;font-weight:800;font-size:18px;background:rgba(10,10,10,.6);transition:border-color .3s,color .3s,transform .3s}
+.team span:hover{border-color:var(--y);color:var(--y);transform:translateY(-3px)}
+.hero{position:absolute;right:30px;bottom:70px;width:850px}
+
+/* ---------- faraday ---------- */
+.year{position:absolute;right:40px;top:30px;font-family:Unbounded,sans-serif;font-weight:900;font-size:290px;line-height:1;letter-spacing:-.06em;color:transparent;-webkit-text-stroke:2px rgba(255,214,10,.13);pointer-events:none;user-select:none}
+.kick{margin-top:30px;font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:30px;line-height:1.2;padding-left:22px;border-left:5px solid var(--y)}
+
+/* ---------- gerador ---------- */
+.gen-right{display:grid;gap:26px}
+.scope-wrap{position:relative;border:1px solid var(--line);border-radius:22px;background:rgba(10,10,10,.75);overflow:hidden}
+#scope{display:block;width:100%;height:250px}
+.readouts{display:flex;gap:44px;margin-top:28px}
+.readouts div{font-family:'JetBrains Mono',monospace;font-size:42px;font-weight:700;color:var(--y)}
+.readouts span{display:block;font-family:Manrope,sans-serif;font-size:15px;font-weight:700;color:var(--mut);margin-bottom:6px}
+
+/* ---------- cotidiano ---------- */
+.s-daily h2{max-width:1150px}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:24px;margin-top:60px}
+.card{position:relative;border:1px solid var(--line);border-radius:26px;padding:26px 26px 30px;background:linear-gradient(180deg,rgba(22,22,22,.9),rgba(10,10,10,.9));min-height:430px;display:flex;flex-direction:column;gap:22px;transition:transform .6s var(--ease),border-color .3s,box-shadow .4s;overflow:hidden}
+.card::after{content:'';position:absolute;inset:auto -40% -60% -40%;height:70%;background:radial-gradient(closest-side,rgba(255,214,10,.18),transparent);opacity:0;transition:opacity .4s}
+.card:hover{transform:translateY(-12px);border-color:var(--y);box-shadow:0 30px 60px -20px rgba(255,214,10,.25)}
+.card:hover::after{opacity:1}
+.card svg{width:100%;height:200px;display:block}
+.card p{font-size:19px;line-height:1.5;color:var(--soft)}
+.card p b{color:var(--y);font-weight:800}
+.card:nth-child(1){--d:.55s}.card:nth-child(2){--d:.65s}.card:nth-child(3){--d:.75s}.card:nth-child(4){--d:.85s}
+.ic-s{stroke:var(--ink);stroke-width:3;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.ic-y{stroke:var(--y);stroke-width:3;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.spin{transform-box:fill-box;transform-origin:center;animation:spin 2.4s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.pulse{animation:pulse 1.8s ease-out infinite;transform-box:fill-box;transform-origin:center}
+.pulse.p2{animation-delay:.6s}.pulse.p3{animation-delay:1.2s}
+@keyframes pulse{0%{opacity:0;transform:scale(.6)}30%{opacity:1}100%{opacity:0;transform:scale(1.25)}}
+.rise{animation:rise 2s ease-in infinite}
+.rise.r2{animation-delay:.5s}.rise.r3{animation-delay:1s}
+@keyframes rise{0%{opacity:0;transform:translateY(10px)}40%{opacity:1}100%{opacity:0;transform:translateY(-22px)}}
+.water{stroke:var(--y);stroke-width:3;fill:none;stroke-dasharray:10 8;animation:flowRight .7s linear infinite;opacity:.8}
+.blink{animation:blink 1.2s steps(2) infinite}
+@keyframes blink{50%{opacity:.15}}
+.charge{transform-box:fill-box;transform-origin:bottom;animation:charge 2.6s ease-in-out infinite}
+@keyframes charge{0%{transform:scaleY(.1)}80%,100%{transform:scaleY(1)}}
+
+/* ---------- fim ---------- */
+.s-end{display:grid;grid-template-columns:1.15fr .85fr;gap:60px;align-items:center}
+.s-end h1{font-family:Unbounded,sans-serif;font-weight:900;font-size:150px;letter-spacing:-.05em;line-height:.95}
+.names{display:grid;gap:4px}
+.names div{display:flex;align-items:baseline;gap:22px;font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:46px;letter-spacing:-.02em;padding:12px 0;border-bottom:1px solid var(--line);transition:padding .4s var(--ease),color .3s}
+.names div:hover{padding-left:16px;color:var(--y)}
+.names small{font-family:'JetBrains Mono',monospace;font-size:16px;color:var(--y);font-weight:700}
+.refs{position:absolute;left:112px;right:112px;bottom:96px;display:grid;grid-template-columns:repeat(3,1fr);gap:30px;font-size:14px;line-height:1.5;color:var(--mut);border-top:1px solid var(--line);padding-top:22px}
+.refs b{color:var(--soft)}
+
+/* ---------- transição ---------- */
+#wipe{position:fixed;inset:0;pointer-events:none;z-index:40;overflow:hidden}
+#wipe .bar{position:absolute;top:-15vh;left:-30vw;width:160vw;height:130vh;background:var(--y);transform:translateX(140%) skewX(-14deg);display:grid;place-items:center}
+#wipe .bar::before,#wipe .bar::after{content:'';position:absolute;top:0;bottom:0;width:44px;background:repeating-linear-gradient(45deg,#080808 0 16px,var(--y) 16px 32px)}
+#wipe .bar::before{left:0}#wipe .bar::after{right:0}
+#wipe .num{font-family:Unbounded,sans-serif;font-weight:900;font-size:32vh;color:#080808;transform:skewX(14deg);letter-spacing:-.06em}
+
+/* ---------- HUD ---------- */
+.hud{transition:opacity .5s}
+body.idle .hud{opacity:0}
+body.idle{cursor:none}
+#prog{position:fixed;left:0;bottom:0;height:4px;width:0;background:var(--y);box-shadow:0 0 18px var(--y);z-index:30;transition:width .9s var(--ease)}
+.hud-r{position:fixed;right:28px;bottom:22px;display:flex;align-items:center;gap:8px;z-index:30}
+#count{font-family:'JetBrains Mono',monospace;font-size:15px;color:var(--mut);margin-right:10px}
+#count b{color:var(--y)}
+.hb{width:42px;height:42px;border-radius:50%;border:1.5px solid #333;display:grid;place-items:center;background:rgba(8,8,8,.7);transition:border-color .25s,background .25s}
+.hb:hover{border-color:var(--y);background:var(--y)}
+.hb:hover svg{stroke:#080808}
+.hb svg{width:18px;height:18px;stroke:var(--ink);fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.keys{position:fixed;left:28px;bottom:24px;font-size:13px;color:var(--mut);z-index:30;transition:opacity 1s}
+.keys kbd{font-family:'JetBrains Mono',monospace;border:1px solid #333;border-radius:6px;padding:2px 7px;margin:0 3px;color:var(--soft)}
+.keys.gone{opacity:0}
+
+#notes{position:fixed;left:28px;bottom:80px;width:min(560px,calc(100vw - 56px));z-index:35;background:rgba(14,14,14,.94);border:1px solid #333;border-left:4px solid var(--y);border-radius:16px;padding:22px 24px;font-size:16px;line-height:1.6;color:var(--soft);transform:translateY(20px);opacity:0;pointer-events:none;transition:all .4s var(--ease);backdrop-filter:blur(10px)}
+#notes.open{transform:none;opacity:1;pointer-events:auto}
+#notes b{color:var(--y)}
+
+#ov{position:fixed;inset:0;z-index:45;background:rgba(6,6,6,.94);backdrop-filter:blur(14px);display:grid;grid-template-columns:repeat(5,1fr);gap:20px;padding:8vh 6vw;align-content:center;opacity:0;pointer-events:none;transition:opacity .4s}
+#ov.open{opacity:1;pointer-events:auto}
+.ov-i{text-align:left;border:1px solid #2a2a2a;border-radius:18px;padding:22px;min-height:170px;display:flex;flex-direction:column;justify-content:space-between;gap:16px;background:#0e0e0e;transition:border-color .25s,transform .35s var(--ease)}
+.ov-i:hover{border-color:var(--y);transform:translateY(-6px)}
+.ov-i.cur{border-color:var(--y);background:#161204}
+.ov-i span{font-family:Unbounded,sans-serif;font-weight:900;font-size:34px;color:var(--y)}
+.ov-i p{font-size:14px;line-height:1.45;color:var(--soft)}
+
+@media (prefers-reduced-motion:reduce){.grain{animation:none}}
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+<div class="vig"></div>
+<div class="grain"></div>
+
+<!-- definições compartilhadas -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <radialGradient id="gl"><stop offset="0" stop-color="#ffd60a" stop-opacity=".95"/><stop offset=".35" stop-color="#ffb000" stop-opacity=".4"/><stop offset="1" stop-color="#ffb000" stop-opacity="0"/></radialGradient>
+    <linearGradient id="cu" x1="0" x2="1"><stop offset="0" stop-color="#6b430e"/><stop offset=".35" stop-color="#e3a644"/><stop offset=".6" stop-color="#b27720"/><stop offset="1" stop-color="#4d300a"/></linearGradient>
+    <linearGradient id="pvc" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity=".04"/><stop offset=".35" stop-color="#fff" stop-opacity=".2"/><stop offset="1" stop-color="#fff" stop-opacity=".03"/></linearGradient>
+    <pattern id="lam" width="9" height="9" patternUnits="userSpaceOnUse"><rect width="9" height="9" fill="#1f1f1f"/><line x1="0" y1="0" x2="0" y2="9" stroke="#2b2b2b" stroke-width="3"/></pattern>
+    <filter id="blur"><feGaussianBlur stdDeviation="18"/></filter>
+    <marker id="arD" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#3a3a3a"/></marker>
+    <marker id="arY" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#ffd60a"/></marker>
+    <marker id="arW" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#f3eee1"/></marker>
+  </defs>
+</svg>
+
+<main id="stage">
+
+  <!-- 01 · CAPA -->
+  <section class="slide s-cover" data-key="cover">
+    <h1 data-split>Indução<br><em>Magnética</em></h1>
+    <p class="lead" data-a style="--d:.75s">Como um ímã em movimento consegue gerar corrente elétrica, e por que isso acende a luz da sua casa.</p>
+    <div class="team" data-a style="--d:.95s"><span>João Gabriel</span><span>Luiz</span><span>Lucas</span><span>Felipe</span><span>Enzo</span></div>
+    <svg class="hero" id="hero" viewBox="0 0 940 560" data-a="scale" style="--d:.35s">
+      <circle id="h-glow" cx="470" cy="88" r="170" fill="url(#gl)" opacity="0"/>
+      <path class="wire" d="M380,195 V88 H440"/>
+      <path class="wire" d="M560,195 V88 H500"/>
+      <path id="h-flow" class="flow" d="M380,195 V88 H440 M500,88 H560 V195"/>
+      <circle id="h-bulb" cx="470" cy="88" r="31" class="bulb"/>
+      <path d="M456,94 q7,-18 14,0 q7,18 14,0" class="filament" id="h-fil"/>
+      <line x1="90" y1="440" x2="850" y2="440" class="floor"/>
+      <g id="h-back"></g><g id="h-mag"></g><g id="h-front"></g>
+    </svg>
+  </section>
+
+  <!-- 02 · FARADAY -->
+  <section class="slide split" data-key="ring">
+    <div class="year" aria-hidden="true" data-a style="--d:.1s">1831</div>
+    <div>
+      <h2 data-split>Em 1831, Faraday provou que <em>magnetismo vira eletricidade.</em></h2>
+      <p class="lead" data-a style="--d:.7s">Ele enrolou dois fios num anel de ferro. Ao <b>ligar ou desligar</b> a bateria de um lado, o ponteiro do outro lado pulava. Com a chave parada, nada acontecia.</p>
+      <p class="kick" data-a style="--d:.85s">A corrente nasce da <em>variação</em> do campo magnético.</p>
+      <p class="hint" data-a style="--d:1s"><i></i>Clique na chave para repetir o experimento.</p>
+    </div>
+    <svg class="vis" id="fx" viewBox="0 0 800 540" data-a="scale" style="--d:.4s">
+      <circle cx="400" cy="290" r="150" class="ring"/>
+      <circle id="fx-flux" cx="400" cy="290" r="150" class="ring-flux"/>
+      <circle id="fx-dash" cx="400" cy="290" r="150" class="ring-dash"/>
+      <g id="fx-wind"></g>
+      <path class="wire" d="M244,200 H90 V272 M90,298 V460 H128 M192,460 H244 V380"/>
+      <path id="fx-flowA" class="flow" d="M244,200 H90 V460 H244 V380"/>
+      <line x1="62" y1="272" x2="118" y2="272" class="bat-l"/>
+      <line x1="76" y1="298" x2="104" y2="298" class="bat-s"/>
+      <text x="40" y="292" class="lbl s">+</text>
+      <path class="wire" d="M556,200 H690 V248 M690,352 V380 H556"/>
+      <path id="fx-flowB" class="wire-hot" d="M556,200 H690 V248 M690,352 V380 H556"/>
+      <g id="fx-g"></g>
+      <circle cx="128" cy="460" r="7" class="node"/>
+      <circle cx="192" cy="460" r="7" class="node"/>
+      <g id="fx-sw" class="switch">
+        <rect x="100" y="400" width="120" height="90" fill="transparent"/>
+        <line id="fx-lever" x1="128" y1="460" x2="194" y2="460" class="lever"/>
+      </g>
+      <text x="160" y="515" class="lbl s">chave</text>
+      <text x="690" y="420" class="lbl s">galvanômetro</text>
+    </svg>
+  </section>
+
+  <!-- 03 · FLUXO -->
+  <section class="slide split" data-key="flux">
+    <div>
+      <h2 data-split>Fluxo magnético é quanto campo <em>atravessa</em> uma espira.</h2>
+      <p class="lead" data-a style="--d:.7s">De frente para o campo, todas as linhas passam por dentro e o fluxo é máximo. Virada de lado, nenhuma passa e o fluxo é zero.</p>
+      <div class="formula" data-a style="--d:.85s"><span class="y">Φ</span> = B · A · cos θ</div>
+      <div class="ctrl" data-a style="--d:1s">
+        <label>Ângulo θ <input type="range" id="fl-th" min="0" max="90" step="1" value="0"><output id="fl-o">0°</output></label>
+      </div>
+      <div data-a style="--d:1.1s;margin-top:28px;max-width:580px">
+        <div class="big"><span id="fl-val">20,0</span><small>mWb · cos θ = <span id="fl-cos">1,00</span></small></div>
+        <div class="meter"><i id="fl-bar"></i></div>
+      </div>
+    </div>
+    <svg class="vis" id="fl" viewBox="0 0 700 540" data-a="scale" style="--d:.4s">
+      <g id="fl-lines"></g>
+      <line x1="60" y1="512" x2="640" y2="512" class="floor"/>
+      <rect id="fl-shadow" x="180" y="508" width="340" height="8" rx="4" class="shadow"/>
+      <ellipse id="fl-ring" cx="350" cy="270" rx="170" ry="30" class="ring2"/>
+      <path id="fl-arc" class="arc" d=""/>
+      <line id="fl-n" x1="350" y1="270" x2="350" y2="420" class="nvec" marker-end="url(#arW)"/>
+      <circle cx="350" cy="270" r="6" fill="#f3eee1"/>
+      <text id="fl-tl" x="370" y="360" class="lbl y">θ</text>
+      <text x="40" y="60" class="lbl y">B</text>
+      <text id="fl-nl" x="350" y="452" class="lbl">n</text>
+    </svg>
+  </section>
+
+  <!-- 04 · LEI DE FARADAY -->
+  <section class="slide split" data-key="law" style="grid-template-columns:540px 1fr">
+    <div>
+      <h2 data-split>Lei de Faraday: só existe corrente quando o fluxo <em>muda.</em></h2>
+      <p class="lead" data-a style="--d:.7s">Arraste o ímã. Parado, mesmo dentro da bobina, o ponteiro fica no zero. Em movimento, a corrente aparece, e troca de sentido quando o ímã volta.</p>
+      <div class="formula" data-a style="--d:.85s"><span class="y">ε</span> = −N · <span class="frac"><span>ΔΦ</span><span>Δt</span></span></div>
+      <div data-a style="--d:1s;margin-top:30px"><div class="big"><span id="fa4-v">0,00</span><small>volts</small></div></div>
+      <button class="btn on" id="fa4-auto" data-a style="--d:1.1s">Pausar movimento</button>
+    </div>
+    <svg class="vis" id="fa4" viewBox="0 0 900 520" data-a="scale" style="--d:.4s">
+      <path class="wire" d="M500,240 V95 H540"/>
+      <path class="wire" d="M700,240 V95 H660"/>
+      <path id="fa4-flow" class="flow" d="M500,240 V95 H540 M660,95 H700 V240"/>
+      <g id="fa4-g"></g>
+      <line x1="60" y1="470" x2="860" y2="470" class="floor"/>
+      <g id="fa4-back"></g>
+      <g id="fa4-mag" class="drag"></g>
+      <g id="fa4-front" style="pointer-events:none"></g>
+      <text id="fa4-hint" x="300" y="505" class="hint-t">⟵ arraste o ímã ⟶</text>
+    </svg>
+  </section>
+
+  <!-- 05 · FATORES -->
+  <section class="slide split" data-key="fac" style="grid-template-columns:620px 1fr">
+    <div>
+      <h2 data-split>Mais espiras, ímã mais forte, movimento mais rápido: <em>mais tensão.</em></h2>
+      <p class="lead" data-a style="--d:.7s">Cada fator entra multiplicando na lei de Faraday. Dobre qualquer um deles e a tensão induzida dobra junto.</p>
+      <div class="ctrl" data-a style="--d:.9s">
+        <label>Espiras (N) <input type="range" id="fc-n" min="10" max="500" step="10" value="100"><output id="fc-no">100</output></label>
+        <label>Campo (B) <input type="range" id="fc-b" min="0.1" max="1" step="0.05" value="0.4"><output id="fc-bo">0,40 T</output></label>
+        <label>Velocidade <input type="range" id="fc-v" min="0.2" max="5" step="0.1" value="1"><output id="fc-vo">1,0 m/s</output></label>
+      </div>
+    </div>
+    <div>
+      <svg class="vis" id="fc" viewBox="0 0 760 320" data-a="scale" style="--d:.4s">
+        <rect id="fc-halo" x="150" y="108" width="210" height="104" rx="40" fill="#ffd60a" filter="url(#blur)" opacity=".4"/>
+        <g id="fc-speed"></g>
+        <g id="fc-back"></g><g id="fc-mag"></g><g id="fc-front"></g>
+        <line x1="40" y1="290" x2="740" y2="290" class="floor"/>
+      </svg>
+      <div data-a style="--d:1s;margin-top:34px">
+        <div class="big" style="font-size:110px"><span id="fc-out">4,00</span><small>volts</small></div>
+        <div class="meter" style="height:12px"><i id="fc-bar"></i></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 06 · LENZ -->
+  <section class="slide split" data-key="lenz" style="grid-template-columns:640px 1fr">
+    <div>
+      <h2 data-split>Lei de Lenz: a corrente induzida sempre <em>luta contra</em> a mudança.</h2>
+      <p class="lead" data-a style="--d:.7s">Dentro do cobre, o ímã que cai induz correntes que criam um campo oposto e <b>freiam a queda</b>. No plástico não há corrente, então ele despenca.</p>
+      <p class="kick" data-a style="--d:.85s">É por isso que existe o <em>sinal de menos</em> na lei de Faraday.</p>
+      <button class="btn" id="lz-drop" data-a style="--d:1s">Soltar os ímãs de novo</button>
+    </div>
+    <svg class="vis" id="lz" viewBox="0 0 640 580" data-a="scale" style="--d:.4s;max-height:680px">
+      <text x="190" y="30" class="tube-l">Plástico</text>
+      <text x="450" y="30" class="tube-l">Cobre</text>
+      <rect x="152" y="50" width="76" height="450" rx="8" fill="#101010" stroke="#2e2e2e" stroke-width="2"/>
+      <rect x="412" y="50" width="76" height="450" rx="8" fill="#140d03" stroke="#4d300a" stroke-width="2"/>
+      <g id="lz-m1"></g><g id="lz-m2"></g>
+      <rect x="152" y="50" width="76" height="450" rx="8" fill="url(#pvc)" stroke="#555" stroke-width="2"/>
+      <rect x="412" y="50" width="76" height="450" rx="8" fill="url(#cu)" opacity=".5" stroke="#b27720" stroke-width="2"/>
+      <ellipse id="lz-e1" cx="450" cy="0" rx="46" ry="10" class="eddy e-a" opacity="0"/>
+      <ellipse id="lz-e2" cx="450" cy="0" rx="46" ry="10" class="eddy e-b" opacity="0"/>
+      <line x1="110" y1="546" x2="530" y2="546" class="floor"/>
+      <text id="lz-t1" x="190" y="575" class="tube-t">0,00 s</text>
+      <text id="lz-t2" x="450" y="575" class="tube-t">0,00 s</text>
+    </svg>
+  </section>
+
+  <!-- 07 · GERADOR -->
+  <section class="slide split" data-key="gen" style="grid-template-columns:540px 1fr">
+    <div>
+      <h2 data-split>O gerador transforma <em>giro</em> em eletricidade.</h2>
+      <p class="lead" data-a style="--d:.7s">Uma bobina gira entre os polos de um ímã. O fluxo sobe e desce sem parar, e a tensão vira uma onda: a <b>corrente alternada</b>. No Brasil, a rede oscila 60 vezes por segundo.</p>
+      <div class="ctrl" data-a style="--d:.9s">
+        <label>Rotação <input type="range" id="gn-r" min="10" max="240" step="5" value="60"><output id="gn-ro">60 rpm</output></label>
+      </div>
+      <div class="readouts" data-a style="--d:1s">
+        <div><span>frequência</span><b id="gn-f">1,0 Hz</b></div>
+        <div><span>tensão de pico</span><b id="gn-p">7,5 V</b></div>
+      </div>
+    </div>
+    <div class="gen-right">
+      <svg class="vis" id="gn" viewBox="0 0 600 440" data-a="scale" style="--d:.4s;height:390px;width:auto;margin:auto">
+        <rect x="20" y="100" width="120" height="240" rx="16" fill="#ffd60a"/>
+        <text x="80" y="220" class="mt dark" style="font-size:44px">N</text>
+        <rect x="460" y="100" width="120" height="240" rx="16" fill="#1a1a1a" stroke="#444" stroke-width="2"/>
+        <text x="520" y="220" class="mt" style="font-size:44px">S</text>
+        <g id="gn-lines"></g>
+        <line x1="300" y1="70" x2="300" y2="400" class="axle"/>
+        <rect id="gn-coil" x="185" y="115" width="230" height="210" rx="6" class="gcoil"/>
+        <rect id="gn-coil2" x="195" y="127" width="210" height="186" rx="5" class="gcoil" style="stroke-width:4;fill:none"/>
+        <line id="gn-e1" x1="185" y1="115" x2="185" y2="325" class="gedge"/>
+        <ellipse cx="300" cy="388" rx="26" ry="8" class="slip"/>
+        <ellipse cx="300" cy="408" rx="26" ry="8" class="slip"/>
+      </svg>
+      <div class="scope-wrap" data-a style="--d:.6s"><canvas id="scope"></canvas></div>
+    </div>
+  </section>
+
+  <!-- 08 · TRANSFORMADOR -->
+  <section class="slide split" data-key="tr" style="grid-template-columns:600px 1fr">
+    <div>
+      <h2 data-split>O transformador usa indução para <em>subir ou baixar</em> a tensão.</h2>
+      <p class="lead" data-a style="--d:.7s">A corrente alternada no primário faz o fluxo no núcleo de ferro variar o tempo todo, e isso induz tensão no secundário. Com corrente contínua o fluxo não muda, e <b>nada é induzido</b>.</p>
+      <div class="formula" data-a style="--d:.85s"><span class="frac"><span class="y">V₂</span><span class="y">V₁</span></span> = <span class="frac"><span>N₂</span><span>N₁</span></span></div>
+      <div class="ctrl" data-a style="--d:1s">
+        <label>Primário N₁ <input type="range" id="tr-n1" min="50" max="1000" step="10" value="500"><output id="tr-o1">500</output></label>
+        <label>Secundário N₂ <input type="range" id="tr-n2" min="10" max="2000" step="10" value="30"><output id="tr-o2">30</output></label>
+      </div>
+    </div>
+    <div>
+      <svg class="vis" id="tr" viewBox="0 0 780 460" data-a="scale" style="--d:.4s">
+        <circle id="tr-glow" cx="715" cy="230" r="120" fill="url(#gl)" opacity="0"/>
+        <path d="M150,50 H610 V410 H150 Z M220,120 V340 H540 V120 Z" fill="url(#lam)" fill-rule="evenodd" stroke="#3a3a3a" stroke-width="2"/>
+        <rect id="tr-flux" x="185" y="85" width="390" height="290" rx="4" class="tflux"/>
+        <path class="wire" d="M62,198 V140 H128"/><path class="wire" d="M62,262 V320 H128"/>
+        <path class="wire" d="M632,140 H715 V202"/><path class="wire" d="M632,320 H715 V258"/>
+        <g id="tr-p"></g><g id="tr-s"></g>
+        <circle cx="62" cy="230" r="32" class="src"/>
+        <path d="M42,230 q10,-20 20,0 t20,0" class="srcw"/>
+        <text x="62" y="372" class="lbl s" style="fill:#bfb8a6">220 V</text>
+        <circle id="tr-bulb" cx="715" cy="230" r="28" class="bulb"/>
+        <path d="M702,236 q6,-16 13,0 q6,16 13,0" class="filament"/>
+      </svg>
+      <div data-a style="--d:1s;margin-top:20px;display:flex;align-items:flex-end;justify-content:space-between;gap:30px">
+        <div class="big"><span id="tr-out">13,2</span><small>volts na saída</small></div>
+        <div id="tr-kind" style="font-weight:800;font-size:20px;color:var(--soft);padding-bottom:12px">abaixa a tensão</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 09 · COTIDIANO -->
+  <section class="slide s-daily" data-key="daily">
+    <h2 data-split>A indução trabalha escondida <em>ao seu redor.</em></h2>
+    <div class="cards">
+      <article class="card" data-a>
+        <svg viewBox="0 0 200 160">
+          <path d="M20,20 L60,20 L75,140 L20,140 Z" class="ic-s" fill="#141414"/>
+          <path class="water" d="M75,118 C95,118 100,96 120,96"/>
+          <path class="water" d="M75,130 C98,130 104,108 124,106"/>
+          <circle cx="140" cy="100" r="26" class="ic-s"/>
+          <g class="spin"><path d="M140,100 L140,78 M140,100 L159,111 M140,100 L121,111" class="ic-y" stroke-width="5"/><circle cx="140" cy="100" r="22" fill="none" stroke="transparent"/></g>
+          <path d="M140,74 V48 H170" class="ic-s"/>
+          <path d="M176,30 l-12,20 h12 l-10,20" class="ic-y blink" stroke-width="4"/>
+        </svg>
+        <p><b>Usinas hidrelétricas</b> usam a força da água para girar geradores. A energia da sua tomada nasce de indução.</p>
+      </article>
+      <article class="card" data-a>
+        <svg viewBox="0 0 200 160">
+          <path class="ic-y rise" d="M75,40 q6,-8 0,-16 q-6,-8 0,-16"/>
+          <path class="ic-y rise r2" d="M100,40 q6,-8 0,-16 q-6,-8 0,-16"/>
+          <path class="ic-y rise r3" d="M125,40 q6,-8 0,-16 q-6,-8 0,-16"/>
+          <rect x="50" y="52" width="100" height="40" rx="8" class="ic-s" fill="#141414"/>
+          <path d="M150,62 H186" class="ic-s" stroke-width="6"/>
+          <line x1="20" y1="104" x2="180" y2="104" class="ic-s"/>
+          <ellipse cx="100" cy="128" rx="20" ry="5" class="ic-y pulse"/>
+          <ellipse cx="100" cy="128" rx="42" ry="10" class="ic-y pulse p2"/>
+          <ellipse cx="100" cy="128" rx="64" ry="15" class="ic-y pulse p3"/>
+        </svg>
+        <p><b>Fogões de indução</b> criam um campo que muda milhares de vezes por segundo e induz correntes que esquentam a panela por dentro.</p>
+      </article>
+      <article class="card" data-a>
+        <svg viewBox="0 0 200 160">
+          <rect x="68" y="14" width="64" height="104" rx="12" class="ic-s" fill="#141414"/>
+          <rect x="90" y="44" width="20" height="36" rx="3" class="ic-s" stroke-width="2.5"/>
+          <rect x="94" y="48" width="12" height="28" fill="#ffd60a" class="charge"/>
+          <path d="M70,132 q30,-10 60,0" class="ic-y pulse"/>
+          <path d="M80,124 q20,-7 40,0" class="ic-y pulse p2"/>
+          <ellipse cx="100" cy="144" rx="70" ry="10" class="ic-s" fill="#141414"/>
+        </svg>
+        <p><b>Carregadores sem fio</b> têm uma bobina na base que induz corrente em outra bobina, dentro do celular, sem nenhum contato.</p>
+      </article>
+      <article class="card" data-a>
+        <svg viewBox="0 0 200 160">
+          <g transform="rotate(-14 60 90)"><rect x="20" y="64" width="84" height="54" rx="8" class="ic-s" fill="#141414"/><rect x="32" y="78" width="18" height="14" rx="3" fill="#ffd60a"/></g>
+          <path d="M112,72 q8,14 0,28" class="ic-y pulse"/>
+          <path d="M122,64 q12,22 0,44" class="ic-y pulse p2"/>
+          <path d="M132,56 q16,30 0,60" class="ic-y pulse p3"/>
+          <rect x="148" y="40" width="40" height="92" rx="9" class="ic-s" fill="#141414"/>
+          <circle cx="168" cy="58" r="5" fill="#ffd60a" class="blink"/>
+        </svg>
+        <p><b>Cartões por aproximação</b> nem têm bateria: o campo da maquininha induz a energia que liga o chip.</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- 10 · FIM -->
+  <section class="slide s-end" data-key="end">
+    <div>
+      <h1 data-split>Obrigado<em>.</em></h1>
+      <p class="lead" data-a style="--d:.7s;font-size:28px">Da usina ao cartão do ônibus, tudo começa com um campo magnético que muda. Alguma pergunta?</p>
+    </div>
+    <div class="names" data-a="right" style="--d:.5s">
+      <div><small>01</small>João Gabriel</div>
+      <div><small>02</small>Luiz</div>
+      <div><small>03</small>Lucas</div>
+      <div><small>04</small>Felipe</div>
+      <div><small>05</small>Enzo</div>
+    </div>
+    <div class="refs" data-a style="--d:1s">
+      <div><b>HALLIDAY, D.; RESNICK, R.; WALKER, J.</b> Fundamentos de Física, v. 3: Eletromagnetismo. Rio de Janeiro: LTC.</div>
+      <div><b>NUSSENZVEIG, H. M.</b> Curso de Física Básica, v. 3: Eletromagnetismo. São Paulo: Blucher.</div>
+      <div><b>FARADAY, M.</b> Experimental Researches in Electricity. Philosophical Transactions of the Royal Society, 1832.</div>
+    </div>
+  </section>
+
+</main>
+
+<div id="wipe"><div class="bar"><span class="num">01</span></div></div>
+
+<div class="hud">
+  <div id="prog"></div>
+  <div class="keys" id="keys"><kbd>←</kbd><kbd>→</kbd> navegar &nbsp; <kbd>F</kbd> tela cheia &nbsp; <kbd>O</kbd> visão geral &nbsp; <kbd>N</kbd> anotações</div>
+  <div class="hud-r">
+    <span id="count"></span>
+    <button class="hb" id="b-notes" title="Anotações (N)"><svg viewBox="0 0 24 24"><path d="M5 4h14v16H5z M9 9h6 M9 13h6 M9 17h3"/></svg></button>
+    <button class="hb" id="b-ov" title="Visão geral (O)"><svg viewBox="0 0 24 24"><path d="M4 4h7v7H4z M13 4h7v7h-7z M4 13h7v7H4z M13 13h7v7h-7z"/></svg></button>
+    <button class="hb" id="b-fs" title="Tela cheia (F)"><svg viewBox="0 0 24 24"><path d="M4 9V4h5 M20 9V4h-5 M4 15v5h5 M20 15v5h-5"/></svg></button>
+    <button class="hb" id="b-prev" title="Anterior"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <button class="hb" id="b-next" title="Próximo"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+  </div>
+</div>
+<div id="notes"><div id="notes-t"></div></div>
+<div id="ov"></div>
+
+<script>
+(()=>{
+'use strict';
+const NS='http://www.w3.org/2000/svg';
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const lerp=(a,b,t)=>a+(b-a)*t;
+const fmt=(v,d=1)=>v.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
+function E(tag,attrs,parent){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(parent)parent.appendChild(e);return e}
+function toSvg(svg,x,y){const p=svg.createSVGPoint();p.x=x;p.y=y;return p.matrixTransform(svg.getScreenCTM().inverse())}
+function rangeFill(i){i.style.setProperty('--p',((i.value-i.min)/(i.max-i.min)*100)+'%')}
+
+/* bobina: metade de trás escura, metade da frente amarela */
+function coil(back,front,o){
+  back.innerHTML='';front.innerHTML='';
+  for(let i=0;i<o.n;i++){
+    const x=o.n<2?o.x0:o.x0+(o.x1-o.x0)*i/(o.n-1);
+    E('path',{d:`M${x} ${o.cy-o.ry}A${o.rx} ${o.ry} 0 0 0 ${x} ${o.cy+o.ry}`,class:'coil-back'},back);
+    E('path',{d:`M${x} ${o.cy-o.ry}A${o.rx} ${o.ry} 0 0 1 ${x} ${o.cy+o.ry}`,class:'coil-front'},front);
+  }
+}
+function magnetH(g,w,h){
+  g.innerHTML='';
+  E('rect',{x:0,y:0,width:w,height:h,rx:9,fill:'#1a1a1a',stroke:'#4a4a4a','stroke-width':2},g);
+  E('rect',{x:0,y:0,width:w/2,height:h,rx:9,fill:'#ffd60a'},g);
+  E('rect',{x:w/2-10,y:0,width:10,height:h,fill:'#ffd60a'},g);
+  E('text',{x:w/4,y:h/2,class:'mt dark'},g).textContent='N';
+  E('text',{x:w*3/4,y:h/2,class:'mt'},g).textContent='S';
+}
+function magnetV(g,w,h){
+  g.innerHTML='';
+  E('rect',{x:0,y:0,width:w,height:h,rx:6,fill:'#1a1a1a',stroke:'#4a4a4a','stroke-width':2},g);
+  E('rect',{x:0,y:0,width:w,height:h/2,rx:6,fill:'#ffd60a'},g);
+  E('rect',{x:0,y:h/2-6,width:w,height:6,fill:'#ffd60a'},g);
+  E('text',{x:w/2,y:h/4+1,class:'mt dark',style:'font-size:14px'},g).textContent='N';
+  E('text',{x:w/2,y:h*3/4,class:'mt',style:'font-size:14px'},g).textContent='S';
+}
+function gauge(p,cx,cy,r){
+  E('circle',{cx,cy,r,class:'gauge'},p);
+  const px=cx,py=cy+r*.45,rr=r*.8;
+  for(let a=-60;a<=60;a+=15){const t=a*Math.PI/180,l=a===0?13:7;
+    E('line',{x1:px+Math.sin(t)*rr,y1:py-Math.cos(t)*rr,x2:px+Math.sin(t)*(rr-l),y2:py-Math.cos(t)*(rr-l),class:'tick'+(a===0?' z':'')},p)}
+  const n=E('line',{x1:px,y1:py,x2:px,y2:py-rr+5,class:'needle'},p);
+  n.style.transformBox='view-box';n.style.transformOrigin=`${px}px ${py}px`;
+  E('circle',{cx:px,cy:py,r:6,class:'pivot'},p);
+  E('text',{x:cx,y:cy+r*.86,class:'gl'},p).textContent='G';
+  return n;
+}
+function tweenRange(inp,to,ms,delay){
+  const from=+inp.value,t0=performance.now()+delay;
+  (function f(now){const k=clamp((now-t0)/ms,0,1),e=1-Math.pow(1-k,3);inp.value=from+(to-from)*e;inp.dispatchEvent(new Event('input'));if(k<1)requestAnimationFrame(f)})(performance.now());
+}
+
+const C={};
+
+/* 01 capa: ímã passando pela bobina, a lâmpada acende só quando o fluxo muda */
+C.cover=(()=>{
+  const mag=$('#h-mag'),glow=$('#h-glow'),bulb=$('#h-bulb'),fil=$('#h-fil'),flow=$('#h-flow'),front=$('#h-front');
+  coil($('#h-back'),front,{x0:380,x1:560,cy:300,ry:105,rx:16,n:9});
+  magnetH(mag,200,64);
+  const PHI=x=>Math.pow(1+((x-470)/120)**2,-1.5);
+  let prev=null,em=0,off=0;
+  return{tick(dt,t){
+    const x=470+280*Math.sin(t*1.15);
+    mag.setAttribute('transform',`translate(${x-100} 268)`);
+    const p=PHI(x);if(prev!==null&&dt>0)em=lerp(em,(p-prev)/dt,Math.min(1,dt*20));prev=p;
+    const g=clamp(Math.abs(em)/2,0,1);
+    glow.setAttribute('opacity',g);
+    bulb.style.fill=`rgba(255,214,10,${.06+.94*g})`;
+    fil.style.stroke=g>.3?'#fff7c2':'#8a7a30';
+    off-=em*70*dt;flow.style.strokeDashoffset=off;flow.style.opacity=g;
+    front.style.opacity=.5+.5*g;
+  }};
+})();
+
+/* 02 anel de Faraday */
+C.ring=(()=>{
+  const wind=$('#fx-wind'),cx=400,cy=290,R=150;
+  const mk=(a0,a1)=>{for(let i=0;i<9;i++){const a=(a0+(a1-a0)*i/8)*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+    E('line',{x1:cx+(R-30)*c,y1:cy+(R-30)*s,x2:cx+(R+30)*c,y2:cy+(R+30)*s,class:'winding'},wind)}};
+  mk(150,210);mk(-30,30);
+  const needle=gauge($('#fx-g'),690,300,52);
+  const lever=$('#fx-lever'),flowA=$('#fx-flowA'),flowB=$('#fx-flowB'),fl=$('#fx-flux'),dash=$('#fx-dash');
+  let closed=false,flux=0,th=0,w=0,off=0,doff=0,timer;
+  const set=c=>{closed=c;lever.style.transform=`rotate(${c?0:-38}deg)`};
+  $('#fx-sw').addEventListener('click',()=>{clearTimeout(timer);set(!closed)});
+  return{
+    enter(){set(false);flux=0;th=0;w=0;clearTimeout(timer);timer=setTimeout(()=>set(true),1600)},
+    leave(){clearTimeout(timer)},
+    tick(dt){
+      const nf=lerp(flux,closed?1:0,Math.min(1,dt*4.5));const df=(nf-flux)/Math.max(dt,1e-3);flux=nf;
+      const tgt=clamp(df*14,-60,60);
+      w+=((tgt-th)*140-w*13)*dt;th+=w*dt;
+      needle.style.transform=`rotate(${th}deg)`;
+      fl.style.opacity=flux*.5;dash.style.opacity=flux;doff-=dt*40;dash.style.strokeDashoffset=doff;
+      off-=dt*90;flowA.style.strokeDashoffset=off;flowA.style.opacity=closed?1:0;
+      flowB.style.opacity=clamp(Math.abs(th)/25,0,1);
+    }};
+})();
+
+/* 03 fluxo */
+C.flux=(()=>{
+  const g=$('#fl-lines'),lines=[];
+  for(let x=70;x<=630;x+=40)lines.push({x,el:E('line',{x1:x,y1:28,x2:x,y2:486,class:'fline','marker-end':'url(#arD)'},g)});
+  const ring=$('#fl-ring'),sh=$('#fl-shadow'),nl=$('#fl-n'),nlab=$('#fl-nl'),arc=$('#fl-arc'),tl=$('#fl-tl'),inp=$('#fl-th'),o=$('#fl-o'),val=$('#fl-val'),bar=$('#fl-bar'),cosO=$('#fl-cos');
+  function up(){
+    const d=+inp.value,t=d*Math.PI/180,c=Math.cos(t),s=Math.sin(t);
+    ring.setAttribute('transform',`rotate(${-d} 350 270)`);
+    const hw=170*c;sh.setAttribute('x',350-hw);sh.setAttribute('width',Math.max(0,2*hw));
+    lines.forEach(l=>{const on=Math.abs(l.x-350)<hw;if(l.on!==on){l.on=on;l.el.classList.toggle('on',on);l.el.setAttribute('marker-end',on?'url(#arY)':'url(#arD)')}});
+    nl.setAttribute('x2',350+140*s);nl.setAttribute('y2',270+140*c);
+    nlab.setAttribute('x',350+172*s);nlab.setAttribute('y',270+172*c+8);
+    const r=72;arc.setAttribute('d',d<1?'':`M350 ${270+r} A${r} ${r} 0 0 0 ${350+r*s} ${270+r*c}`);
+    const m=t/2;tl.setAttribute('x',350+(r+28)*Math.sin(m));tl.setAttribute('y',270+(r+28)*Math.cos(m)+9);tl.style.opacity=d<6?0:1;
+    o.textContent=Math.round(d)+'°';cosO.textContent=fmt(c,2);val.textContent=fmt(20*c,1);bar.style.width=(c*100)+'%';rangeFill(inp);
+  }
+  inp.addEventListener('input',up);up();
+  return{enter(){inp.value=0;up();tweenRange(inp,60,1800,900)}};
+})();
+
+/* 04 lei de Faraday: ímã arrastável */
+C.law=(()=>{
+  const svg=$('#fa4'),mag=$('#fa4-mag'),front=$('#fa4-front');
+  coil($('#fa4-back'),front,{x0:500,x1:700,cy:330,ry:90,rx:18,n:10});
+  magnetH(mag,180,60);
+  const needle=gauge($('#fa4-g'),600,95,60);
+  const flow=$('#fa4-flow'),out=$('#fa4-v'),btn=$('#fa4-auto'),hint=$('#fa4-hint');
+  const PHI=x=>Math.pow(1+((x-600)/110)**2,-1.5);
+  let x=200,prev=null,emf=0,ne=0,nw=0,auto=true,drag=false,dx=0,tt=0,off=0;
+  function setAuto(v){auto=v;btn.textContent=v?'Pausar movimento':'Movimento automático';btn.classList.toggle('on',v)}
+  mag.addEventListener('pointerdown',e=>{drag=true;setAuto(false);mag.setPointerCapture(e.pointerId);dx=toSvg(svg,e.clientX,e.clientY).x-x;hint.style.opacity=0;e.preventDefault()});
+  mag.addEventListener('pointermove',e=>{if(drag)x=clamp(toSvg(svg,e.clientX,e.clientY).x-dx,100,800)});
+  mag.addEventListener('pointerup',()=>drag=false);
+  mag.addEventListener('pointercancel',()=>drag=false);
+  btn.addEventListener('click',()=>{const v=!auto;if(v)tt=Math.asin(clamp((x-450)/330,-1,1))/1.5;setAuto(v)});
+  return{
+    enter(){setAuto(true);tt=-1;prev=null;hint.style.opacity=1},
+    tick(dt){
+      if(auto){tt+=dt;x=450+330*Math.sin(tt*1.5)}
+      mag.setAttribute('transform',`translate(${x-90} 300)`);
+      const p=PHI(x);let raw=0;if(prev!==null&&dt>0)raw=-10*0.06*(p-prev)/dt;prev=p;
+      emf=lerp(emf,raw,Math.min(1,dt*14));
+      const tgt=clamp(emf*24,-72,72);nw+=((tgt-ne)*120-nw*14)*dt;ne+=nw*dt;
+      needle.style.transform=`rotate(${ne}deg)`;
+      off+=emf*80*dt;flow.style.strokeDashoffset=off;
+      const g=clamp(Math.abs(emf)/2.5,0,1);flow.style.opacity=g;front.style.opacity=.5+.5*g;
+      out.textContent=(emf<-.005?'−':'')+fmt(Math.abs(emf),2);
+    }};
+})();
+
+/* 05 fatores */
+C.fac=(()=>{
+  const n=$('#fc-n'),b=$('#fc-b'),v=$('#fc-v'),on=$('#fc-no'),ob=$('#fc-bo'),ov=$('#fc-vo'),out=$('#fc-out'),bar=$('#fc-bar');
+  const mag=$('#fc-mag'),halo=$('#fc-halo'),speed=$('#fc-speed'),back=$('#fc-back'),front=$('#fc-front');
+  magnetH(mag,170,56);
+  const sl=[];for(let i=0;i<5;i++)sl.push(E('line',{class:'sl'},speed));
+  let ph=0,shown=4,target=4,nd=0;
+  function up(){
+    const N=+n.value,B=+b.value,V=+v.value;
+    on.textContent=N;ob.textContent=fmt(B,2)+' T';ov.textContent=fmt(V,1)+' m/s';[n,b,v].forEach(rangeFill);
+    target=N*B*0.01*V/0.1;
+    const d=Math.round(3+19*(N-10)/490);if(d!==nd){nd=d;coil(back,front,{x0:450,x1:710,cy:160,ry:84,rx:15,n:d})}
+    halo.setAttribute('opacity',.12+.88*(B-.1)/.9);
+  }
+  [n,b,v].forEach(i=>i.addEventListener('input',up));up();
+  return{tick(dt){
+    const V=+v.value;ph+=dt*(.6+V*.85);
+    const x=260+130*Math.sin(ph),dir=Math.cos(ph);
+    mag.setAttribute('transform',`translate(${x-85} 132)`);halo.setAttribute('x',x-105);
+    const a=clamp(V/5,0,1)*Math.abs(dir);
+    sl.forEach((l,i)=>{const y=140+i*10,len=20+30*a+(i%2)*14,base=dir>0?x-95:x+95,sgn=dir>0?-1:1;
+      l.setAttribute('x1',base);l.setAttribute('y1',y);l.setAttribute('x2',base+sgn*len);l.setAttribute('y2',y);l.style.opacity=a*.9});
+    shown=lerp(shown,target,Math.min(1,dt*7));
+    out.textContent=fmt(shown,shown<10?2:1);
+    const g=clamp(Math.log10(shown/0.02)/Math.log10(250/0.02),0,1);
+    bar.style.width=g*100+'%';
+    front.style.filter=`drop-shadow(0 0 ${2+16*g}px rgba(255,214,10,${.2+.7*g}))`;
+  }};
+})();
+
+/* 06 Lenz: tubo de plástico x tubo de cobre */
+C.lenz=(()=>{
+  const m1=$('#lz-m1'),m2=$('#lz-m2'),t1=$('#lz-t1'),t2=$('#lz-t2'),e1=$('#lz-e1'),e2=$('#lz-e2');
+  magnetV(m1,44,40);magnetV(m2,44,40);
+  const Y0=58,Y1=506,G=2*(Y1-Y0)/(0.55**2),TAU=.12,VT=(Y1-Y0)/4.3;
+  let t=0,run=false,y1=Y0,y2=Y0,d1=false,d2=false,timer;
+  const place=()=>{m1.setAttribute('transform',`translate(168 ${y1})`);m2.setAttribute('transform',`translate(428 ${y2})`)};
+  const reset=()=>{run=false;y1=y2=Y0;d1=d2=false;t=0;place();t1.textContent=t2.textContent='0,00 s'};
+  const drop=()=>{reset();run=true};
+  $('#lz-drop').addEventListener('click',()=>{clearTimeout(timer);drop()});
+  place();
+  return{
+    enter(){reset();clearTimeout(timer);timer=setTimeout(drop,1300)},
+    leave(){clearTimeout(timer)},
+    tick(dt){
+      if(!run){e1.style.opacity=e2.style.opacity=0;return}
+      t+=dt;
+      if(!d1){y1=Y0+.5*G*t*t;if(y1>=Y1){y1=Y1;d1=true}t1.textContent=fmt(t,2)+' s'}
+      if(!d2){y2=Y0+VT*(t-TAU*(1-Math.exp(-t/TAU)));if(y2>=Y1){y2=Y1;d2=true}t2.textContent=fmt(t,2)+' s'}
+      const g=d2?0:1-Math.exp(-t/TAU);
+      e1.setAttribute('transform',`translate(0 ${y2-14})`);e2.setAttribute('transform',`translate(0 ${y2+54})`);
+      e1.style.opacity=e2.style.opacity=(y2+54>500?.0:g);
+      if(y2-14>500)e1.style.opacity=0;
+      place();if(d1&&d2)run=false;
+    }};
+})();
+
+/* 07 gerador + osciloscópio */
+C.gen=(()=>{
+  const lines=$('#gn-lines');for(let y=130;y<=310;y+=36)E('line',{x1:142,y1:y,x2:456,y2:y,class:'gline'},lines);
+  const c1=$('#gn-coil'),c2=$('#gn-coil2'),edge=$('#gn-e1'),inp=$('#gn-r'),ro=$('#gn-ro'),fo=$('#gn-f'),po=$('#gn-p');
+  const cv=$('#scope'),cx=cv.getContext('2d');let W=0,H=0;
+  const N=600,buf=new Float32Array(N);let head=0,acc=0,phi=0;
+  function size(){const r=cv.getBoundingClientRect(),s=2;W=cv.width=Math.max(10,cv.offsetWidth*s);H=cv.height=Math.max(10,cv.offsetHeight*s)}
+  function up(){const r=+inp.value;ro.textContent=r+' rpm';fo.textContent=fmt(r/60,1)+' Hz';po.textContent=fmt(1.2*2*Math.PI*r/60,1)+' V';rangeFill(inp)}
+  inp.addEventListener('input',up);up();
+  function draw(){
+    cx.clearRect(0,0,W,H);
+    cx.strokeStyle='rgba(255,214,10,.08)';cx.lineWidth=2;
+    for(let i=1;i<10;i++){const x=W*i/10;cx.beginPath();cx.moveTo(x,0);cx.lineTo(x,H);cx.stroke()}
+    for(let i=1;i<4;i++){const y=H*i/4;cx.beginPath();cx.moveTo(0,y);cx.lineTo(W,y);cx.stroke()}
+    cx.strokeStyle='rgba(255,214,10,.25)';cx.beginPath();cx.moveTo(0,H/2);cx.lineTo(W,H/2);cx.stroke();
+    cx.beginPath();
+    for(let i=0;i<N;i++){const v=buf[(head+i)%N],X=i*W/(N-1),Y=H/2-v*H*.42;i?cx.lineTo(X,Y):cx.moveTo(X,Y)}
+    cx.strokeStyle='#ffd60a';cx.lineWidth=5;cx.lineJoin='round';cx.shadowColor='rgba(255,214,10,.9)';cx.shadowBlur=22;cx.stroke();cx.shadowBlur=0;
+    const lv=buf[(head+N-1)%N];cx.fillStyle='#fff';cx.beginPath();cx.arc(W-4,H/2-lv*H*.42,8,0,7);cx.fill();
+  }
+  return{
+    enter(){setTimeout(size,50)},
+    tick(dt){
+      if(!W)size();
+      const r=+inp.value,w=2*Math.PI*r/60;phi+=w*dt;
+      const c=Math.cos(phi),s=Math.sin(phi);
+      const w1=Math.abs(c)*230,w2=Math.abs(c)*210;
+      c1.setAttribute('x',300-w1/2);c1.setAttribute('width',w1);
+      c2.setAttribute('x',300-w2/2);c2.setAttribute('width',w2);
+      const ex=300+(c*s>=0?-1:1)*w1/2;edge.setAttribute('x1',ex);edge.setAttribute('x2',ex);
+      const amp=w/(2*Math.PI*240/60);
+      c1.style.filter=`drop-shadow(0 0 ${4+18*Math.abs(s)*amp}px rgba(255,214,10,.8))`;
+      acc+=dt*130;while(acc>=1){buf[head]=s*amp;head=(head+1)%N;acc-=1}
+      draw();
+    }};
+})();
+
+/* 08 transformador */
+C.tr=(()=>{
+  const n1=$('#tr-n1'),n2=$('#tr-n2'),o1=$('#tr-o1'),o2=$('#tr-o2'),out=$('#tr-out'),kind=$('#tr-kind'),P=$('#tr-p'),S=$('#tr-s'),flux=$('#tr-flux'),glow=$('#tr-glow'),bulb=$('#tr-bulb');
+  const nd=N=>Math.max(2,Math.round(2+16*Math.log(N/10)/Math.log(200)));
+  const cache={};
+  function wind(g,cx,N){const k=nd(N);if(cache[g.id]===k)return;cache[g.id]=k;g.innerHTML='';
+    for(let i=0;i<k;i++){const y=140+180*i/(k-1);E('path',{d:`M${cx-57} ${y}A57 10 0 0 0 ${cx+57} ${y}`,class:'twind'},g)}}
+  let V2=0,shown=13.2,off=0,t=0;
+  function up(){const a=+n1.value,b=+n2.value;o1.textContent=a;o2.textContent=b;V2=220*b/a;wind(P,185,a);wind(S,575,b);rangeFill(n1);rangeFill(n2);
+    kind.textContent=b<a?'transformador abaixador':b>a?'transformador elevador':'tensão igual'}
+  [n1,n2].forEach(i=>i.addEventListener('input',up));up();
+  return{tick(dt){
+    t+=dt;const s=Math.sin(t*2*Math.PI*.6);
+    off+=Math.cos(t*2*Math.PI*.6)*160*dt;flux.style.strokeDashoffset=off;flux.style.opacity=.2+.8*Math.abs(s);
+    P.style.opacity=S.style.opacity=.55+.45*Math.abs(s);
+    shown=lerp(shown,V2,Math.min(1,dt*7));
+    out.textContent=fmt(shown,shown<100?1:0);
+    const g=clamp(shown/220,0,1);
+    glow.setAttribute('opacity',g*(.55+.45*Math.abs(s)));
+    bulb.style.fill=`rgba(255,214,10,${.06+.9*g*(.6+.4*Math.abs(s))})`;
+  }};
+})();
+
+/* ---------- notas de quem apresenta ---------- */
+const NOTES=[
+  '<b>Sugestão: João Gabriel.</b> Apresente o grupo e o tema. Mostre a animação: a lâmpada só acende quando o ímã está entrando ou saindo da bobina, nunca quando ele está parado no meio ou longe.',
+  '<b>Sugestão: João Gabriel.</b> Em 29 de agosto de 1831, Faraday enrolou duas bobinas num anel de ferro. O galvanômetro só se mexia no instante de ligar ou desligar a bateria. Clique na chave algumas vezes para mostrar.',
+  '<b>Sugestão: Luiz.</b> Fluxo Φ = B·A·cosθ, medido em weber (Wb). θ é o ângulo entre o campo e a reta perpendicular à espira. Arraste de 0° a 90° e mostre as linhas amarelas sumindo.',
+  '<b>Sugestão: Luiz.</b> ε é a força eletromotriz (tensão induzida), N o número de espiras. Pause o automático e arraste o ímã devagar, depois rápido: quanto mais rápido, mais o ponteiro mexe. Pare o ímã dentro da bobina: zero.',
+  '<b>Sugestão: Lucas.</b> Para um ímã atravessando a bobina, ε ≈ N·B·A·v/d. Mexa um controle de cada vez e mostre que a tensão acompanha.',
+  '<b>Sugestão: Lucas.</b> Se a corrente induzida ajudasse o movimento, o ímã aceleraria sozinho e criaria energia do nada. Lenz garante a conservação de energia. A energia da queda vira calor no cobre.',
+  '<b>Sugestão: Felipe.</b> ε = N·B·A·ω·sen(ωt). Aumente a rotação: a onda fica mais rápida e mais alta ao mesmo tempo, porque ω aparece multiplicando.',
+  '<b>Sugestão: Felipe.</b> Nas linhas de transmissão a tensão é elevada para centenas de milhares de volts para perder menos energia no caminho, e depois rebaixada para 127 V ou 220 V perto das casas.',
+  '<b>Sugestão: Enzo.</b> Passe o mouse em cada exemplo. Destaque que o carregador sem fio e o cartão funcionam igual a um transformador, só que sem núcleo de ferro.',
+  '<b>Sugestão: Enzo.</b> Agradeça, retome a ideia central (campo magnético variando gera corrente) e abra para perguntas.'
+];
+
+/* ---------- navegação ---------- */
+const slides=$$('.slide'),stage=$('#stage'),wipeBar=$('#wipe .bar'),wipeNum=$('#wipe .num');
+let cur=-1,busy=false;
+
+function split(el){let i=0;
+  const walk=node=>{[...node.childNodes].forEach(ch=>{
+    if(ch.nodeType===3){const frag=document.createDocumentFragment();
+      ch.textContent.split(/(\s+)/).forEach(p=>{if(!p)return;if(/^\s+$/.test(p)){frag.appendChild(document.createTextNode(' '));return}
+        const w=document.createElement('span');w.className='w';const n=document.createElement('span');n.className='wi';n.style.setProperty('--i',i++);n.textContent=p;w.appendChild(n);frag.appendChild(w)});
+      node.replaceChild(frag,ch)}
+    else if(ch.nodeType===1&&ch.tagName!=='BR')walk(ch)})};
+  walk(el)}
+$$('[data-split]').forEach(split);
+
+function fit(){const s=Math.min(innerWidth/1600,innerHeight/900);stage.style.transform=`translate(-50%,-50%) scale(${s})`}
+
+const ov=$('#ov');
+slides.forEach((s,i)=>{const b=document.createElement('button');b.className='ov-i';
+  const h=s.querySelector('h1,h2');b.innerHTML=`<span>${String(i+1).padStart(2,'0')}</span><p>${h?h.textContent.replace(/\s+/g,' ').trim():''}</p>`;
+  b.addEventListener('click',()=>{toggleOv(false);go(i)});ov.appendChild(b)});
+function toggleOv(v){ov.classList.toggle('open',v===undefined?!ov.classList.contains('open'):v)}
+const notes=$('#notes');
+function toggleNotes(){notes.classList.toggle('open')}
+
+function show(n){
+  if(cur>=0){const p=slides[cur];p.classList.remove('active','in');C[p.dataset.key]?.leave?.()}
+  cur=n;const s=slides[n];s.classList.add('active');
+  C[s.dataset.key]?.enter?.();
+  requestAnimationFrame(()=>requestAnimationFrame(()=>s.classList.add('in')));
+  $('#prog').style.width=((n+1)/slides.length*100)+'%';
+  $('#count').innerHTML=`<b>${String(n+1).padStart(2,'0')}</b> / ${String(slides.length).padStart(2,'0')}`;
+  $('#notes-t').innerHTML=NOTES[n]||'';
+  $$('.ov-i').forEach((b,i)=>b.classList.toggle('cur',i===n));
+  try{history.replaceState(null,'','#'+(n+1))}catch(e){}
+}
+function go(n){
+  n=clamp(n,0,slides.length-1);if(n===cur||busy)return;busy=true;
+  const from=n>cur?140:-140,ease='cubic-bezier(.75,0,.25,1)';
+  wipeNum.textContent=String(n+1).padStart(2,'0');
+  wipeBar.animate([
+    {transform:`translateX(${from}%) skewX(-14deg)`,easing:ease},
+    {transform:'translateX(0%) skewX(-14deg)',offset:.45},
+    {transform:'translateX(0%) skewX(-14deg)',offset:.55,easing:ease},
+    {transform:`translateX(${-from}%) skewX(-14deg)`}
+  ],{duration:1050,fill:'forwards'});
+  setTimeout(()=>show(n),500);
+  setTimeout(()=>busy=false,1050);
+}
+const next=()=>go(cur+1),prev=()=>go(cur-1);
+function fullscreen(){if(!document.fullscreenElement)document.documentElement.requestFullscreen?.();else document.exitFullscreen?.()}
+
+addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  const k=e.key;
+  if(['ArrowRight','PageDown',' ','Enter'].includes(k)){if(k==='Enter'&&e.target.tagName==='BUTTON')return;e.preventDefault();next()}
+  else if(['ArrowLeft','PageUp','Backspace'].includes(k)){e.preventDefault();prev()}
+  else if(k==='Home'){e.preventDefault();go(0)}
+  else if(k==='End'){e.preventDefault();go(slides.length-1)}
+  else if(k==='f'||k==='F')fullscreen();
+  else if(k==='o'||k==='O'||k==='g'||k==='G')toggleOv();
+  else if(k==='n'||k==='N')toggleNotes();
+  else if(k==='Escape'){toggleOv(false);notes.classList.remove('open')}
+  else if(/^[0-9]$/.test(k))go(k==='0'?9:+k-1);
+},true);
+
+$('#b-next').onclick=next;$('#b-prev').onclick=prev;$('#b-fs').onclick=fullscreen;$('#b-ov').onclick=()=>toggleOv();$('#b-notes').onclick=toggleNotes;
+
+let tx=null,ty=null;
+addEventListener('touchstart',e=>{const t=e.target;if(t.closest('input,.drag,button'))return;tx=e.touches[0].clientX;ty=e.touches[0].clientY},{passive:true});
+addEventListener('touchend',e=>{if(tx===null)return;const dx=e.changedTouches[0].clientX-tx,dy=e.changedTouches[0].clientY-ty;if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy))dx<0?next():prev();tx=null});
+
+let idleT;
+function wake(){document.body.classList.remove('idle');clearTimeout(idleT);idleT=setTimeout(()=>document.body.classList.add('idle'),3200)}
+addEventListener('pointermove',wake);addEventListener('keydown',wake);wake();
+setTimeout(()=>$('#keys').classList.add('gone'),9000);
+
+/* ---------- fundo: limalha de ferro em volta de um ímã que segue o mouse ---------- */
+const bg=$('#bg'),bx=bg.getContext('2d');let BW=0,BH=0;
+function bgResize(){const d=Math.min(2,devicePixelRatio||1);BW=innerWidth;BH=innerHeight;bg.width=BW*d;bg.height=BH*d;bx.setTransform(d,0,0,d,0,0)}
+const M={x:innerWidth*.72,y:innerHeight*.5,tx:innerWidth*.72,ty:innerHeight*.5,a:0,last:-1e9};
+addEventListener('pointermove',e=>{M.tx=e.clientX;M.ty=e.clientY;M.last=performance.now()});
+const BK=7,buckets=Array.from({length:BK},()=>[]);
+function drawBg(dt,t){
+  if(performance.now()-M.last>4000){M.tx=BW*(.5+.34*Math.sin(t*.13));M.ty=BH*(.5+.3*Math.sin(t*.19+1))}
+  M.x=lerp(M.x,M.tx,Math.min(1,dt*2.5));M.y=lerp(M.y,M.ty,Math.min(1,dt*2.5));M.a+=dt*.1;
+  bx.clearRect(0,0,BW,BH);
+  const st=30,L=8,ca=Math.cos(M.a),sa=Math.sin(M.a);
+  for(const b of buckets)b.length=0;
+  for(let y=st/2;y<BH;y+=st)for(let x=st/2;x<BW;x+=st){
+    const dx=x-M.x,dy=y-M.y,r=Math.hypot(dx,dy);if(r<34)continue;
+    const ux=dx/r,uy=dy/r,md=ca*ux+sa*uy,Bx=3*md*ux-ca,By=3*md*uy-sa,bl=Math.hypot(Bx,By)||1;
+    const k=clamp(Math.pow(240/r,1.25)*.12,.04,.4);
+    buckets[Math.min(BK-1,Math.floor(k/.4*BK))].push(x,y,Bx/bl*L,By/bl*L);
+  }
+  bx.lineWidth=1.5;bx.lineCap='round';
+  buckets.forEach((a,i)=>{if(!a.length)return;bx.beginPath();
+    for(let j=0;j<a.length;j+=4){bx.moveTo(a[j]-a[j+2],a[j+1]-a[j+3]);bx.lineTo(a[j]+a[j+2],a[j+1]+a[j+3])}
+    bx.strokeStyle=`rgba(255,214,10,${((i+1)/BK*.4).toFixed(3)})`;bx.stroke()});
+}
+
+/* ---------- loop ---------- */
+let last=performance.now();
+function loop(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;
+  const s=slides[cur];if(s)C[s.dataset.key]?.tick?.(dt,now/1000);
+  drawBg(dt,now/1000);
+  requestAnimationFrame(loop);
+}
+addEventListener('resize',()=>{fit();bgResize();C.gen.enter()});
+fit();bgResize();
+const start=clamp((parseInt(location.hash.slice(1),10)||1)-1,0,slides.length-1);
+show(start);
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
